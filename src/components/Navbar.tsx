@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { Menu, X, ArrowRight } from "lucide-react";
 import { NAV_ITEMS } from "@/data/suvilan-data";
@@ -212,9 +213,10 @@ export function Navbar() {
           <Button
             size="lg"
             className="rounded-full px-5 font-medium shadow-xs"
-            onClick={() => scrollToSection("features")}
+            nativeButton={false}
+            render={<Link href="/waitlist" />}
           >
-            Get Started
+            Join Waitlist
             <ArrowRight className="ml-1.5 size-4" />
           </Button>
         </div>
@@ -284,9 +286,11 @@ export function Navbar() {
                 <Button
                   size="lg"
                   className="w-full rounded-full font-medium"
-                  onClick={() => scrollToSection("features")}
+                  nativeButton={false}
+                  render={<Link href="/waitlist" />}
+                  onClick={() => setMobileOpen(false)}
                 >
-                  Get Started
+                  Join Waitlist
                   <ArrowRight className="ml-1.5 size-4" />
                 </Button>
               </div>

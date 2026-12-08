@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { motion } from "framer-motion";
 import { ArrowRight, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -38,18 +39,19 @@ export function FinalCTASection() {
               size="lg"
               variant="secondary"
               className="h-12 rounded-full px-6 text-base font-medium text-primary shadow-xs"
-              onClick={() => scrollTo("features")}
+              nativeButton={false}
+              render={<Link href="/waitlist" />}
             >
-              Explore All Capabilities
+              Join the Waitlist
               <ArrowRight className="ml-2 size-4" />
             </Button>
             <Button
               size="lg"
               variant="outline"
               className="h-12 rounded-full border-primary-foreground/30 bg-transparent px-6 text-base font-medium text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground"
-              onClick={() => scrollTo("coming-soon")}
+              onClick={() => scrollTo("features")}
             >
-              See Coming Soon
+              Explore All Capabilities
             </Button>
           </div>
         </motion.div>
