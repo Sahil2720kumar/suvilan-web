@@ -1,13 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import {
-  AlertCircle,
-  ArrowRight,
-  CheckCircle2,
-  Info,
-  Loader2,
-} from "lucide-react";
+import { AlertCircle, ArrowRight, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
@@ -23,6 +17,10 @@ import {
 import { CommonFields } from "./common-fields";
 import { RoleSelector } from "./role-selector";
 import { RoleSpecificFields } from "./role-specific-fields";
+import {
+  WaitlistFeedbackDialog,
+  type WaitlistFeedback,
+} from "./waitlist-feedback-dialog";
 
 interface SectionHeaderProps {
   step: number;
@@ -60,6 +58,8 @@ export function WaitlistForm({ initialRole = "" }: WaitlistFormProps) {
   );
 
   const [fieldErrors, setFieldErrors] = useState<WaitlistFieldErrors>({});
+  const [feedback, setFeedback] = useState<WaitlistFeedback | null>(null);
+  const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
 
   const clearFieldError = (field: WaitlistFieldName) => {
@@ -102,77 +102,79 @@ export function WaitlistForm({ initialRole = "" }: WaitlistFormProps) {
 
     const formElement = event.currentTarget;
     const formData = new FormData(formElement);
+    setIsFeedbackOpen(false);
 
     startTransition(async () => {
-      const result = await submitWaitlistAction(actionResult, formData);
-      setActionResult(result);
+      try {
+        const result = await submitWaitlistAction(actionResult, formData);
+        setActionResult(result);
 
-      if (result.success) {
-        setValues(INITIAL_WAITLIST_FORM_VALUES);
-        setFieldErrors({});
-        formElement.reset();
-      } else {
+        if (result.code === "SUCCESS") {
+          setValues(INITIAL_WAITLIST_FORM_VALUES);
+          setFieldErrors({});
+          formElement.reset();
+          setFeedback({ type: "success" });
+          setIsFeedbackOpen(true);
+          return;
+        }
+
+        if (result.code === "DUPLICATE_SUBMISSION") {
+          setFieldErrors({});
+          setFeedback({ type: "duplicate" });
+          setIsFeedbackOpen(true);
+          return;
+        }
+
+        if (result.code === "VALIDATION_ERROR") {
+          const nextFieldErrors = result.fieldErrors ?? {};
+          setFieldErrors(nextFieldErrors);
+          const hasFieldErrors = Object.keys(nextFieldErrors).length > 0;
+          setFeedback({
+            type: "error",
+            reason: hasFieldErrors ? "validation" : "server",
+          });
+          setIsFeedbackOpen(true);
+          return;
+        }
+
         setFieldErrors(result.fieldErrors ?? {});
+        setFeedback({ type: "error", reason: "server" });
+        setIsFeedbackOpen(true);
+      } catch {
+        setFeedback({ type: "error", reason: "server" });
+        setIsFeedbackOpen(true);
       }
     });
   };
 
+  const handleTryAgain = () => {
+    if (feedback?.type === "error" && feedback.reason === "validation") {
+      requestAnimationFrame(() => {
+        const firstInvalid = document.querySelector<HTMLElement>(
+          '[aria-invalid="true"]',
+        );
+        firstInvalid?.scrollIntoView({ block: "center" });
+      });
+    }
+  };
+
   const consentError = fieldErrors.consent?.[0];
+  const hasValidationBanner =
+    actionResult?.code === "VALIDATION_ERROR" &&
+    Object.keys(fieldErrors).length > 0;
 
   return (
     <div className="space-y-6">
-      {actionResult ? (
+      {hasValidationBanner ? (
         <div
-          role={actionResult.success ? "status" : "alert"}
+          role="alert"
           aria-live="polite"
-          className={cn(
-            "flex items-start gap-3 rounded-2xl border p-4 text-sm",
-            actionResult.success &&
-              "border-success/35 bg-success/10 text-foreground",
-            actionResult.code === "DUPLICATE_SUBMISSION" &&
-              "border-warning/50 bg-warning/15 text-foreground",
-            !actionResult.success &&
-              actionResult.code !== "DUPLICATE_SUBMISSION" &&
-              "border-destructive/40 bg-destructive/10 text-destructive",
-          )}
+          className="flex items-start gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive"
         >
-          {actionResult.success ? (
-            <CheckCircle2
-              className="mt-0.5 size-5 shrink-0 text-success"
-              aria-hidden="true"
-            />
-          ) : actionResult.code === "DUPLICATE_SUBMISSION" ? (
-            <Info
-              className="mt-0.5 size-5 shrink-0 text-warning-foreground dark:text-warning"
-              aria-hidden="true"
-            />
-          ) : (
-            <AlertCircle
-              className="mt-0.5 size-5 shrink-0 text-destructive"
-              aria-hidden="true"
-            />
-          )}
-
+          <AlertCircle className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
           <div className="space-y-1">
-            <p className="font-semibold">
-              {actionResult.success
-                ? "Registration Confirmed"
-                : actionResult.code === "DUPLICATE_SUBMISSION"
-                  ? "Already on the Waitlist"
-                  : actionResult.code === "VALIDATION_ERROR"
-                    ? "Check Required Fields"
-                    : "Submission Error"}
-            </p>
-            <p
-              className={cn(
-                actionResult.success ||
-                  actionResult.code === "DUPLICATE_SUBMISSION"
-                  ? "text-muted-foreground"
-                  : "text-destructive/90",
-              )}
-            >
-              {actionResult.message}
-            </p>
+            <p className="font-semibold">Check Required Fields</p>
+            <p className="text-destructive/90">{actionResult.message}</p>
           </div>
         </div>
       ) : null}
@@ -325,6 +327,13 @@ export function WaitlistForm({ initialRole = "" }: WaitlistFormProps) {
           </div>
         </section>
       </form>
+
+      <WaitlistFeedbackDialog
+        open={isFeedbackOpen}
+        onOpenChange={setIsFeedbackOpen}
+        feedback={feedback}
+        onTryAgain={handleTryAgain}
+      />
     </div>
   );
 }
